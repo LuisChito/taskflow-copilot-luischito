@@ -1,0 +1,2 @@
+AI Credits del integrador: 1.62 
+modelo: gpt-6-luna
