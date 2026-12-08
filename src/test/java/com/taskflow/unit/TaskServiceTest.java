@@ -140,14 +140,15 @@ class TaskServiceTest {
         void vencidas_devuelveSoloLasVencidasEnOrdenDeFecha() {
             LocalDate hoy = LocalDate.now();
             when(repository.findAll()).thenReturn(List.of(
-                    tareaConFecha(1L, "Más antigua", TaskStatus.IN_PROGRESS, hoy.minusDays(4)),
-                    tareaConFecha(2L, "Más reciente", TaskStatus.TODO, hoy.minusDays(1)),
-                    tareaConFecha(3L, "Terminada", TaskStatus.DONE, hoy.minusDays(6)),
-                    tareaConFecha(4L, "Sin fecha", TaskStatus.TODO, null)));
+                    tareaConFecha(1L, "Vencida hace un día", TaskStatus.IN_PROGRESS, hoy.minusDays(1)),
+                    tareaConFecha(2L, "Fecha futura", TaskStatus.TODO, hoy.plusDays(3)),
+                    tareaConFecha(3L, "Terminada", TaskStatus.DONE, hoy.minusDays(10)),
+                    tareaConFecha(4L, "Sin fecha", TaskStatus.TODO, null),
+                    tareaConFecha(5L, "Vencida hace cinco días", TaskStatus.TODO, hoy.minusDays(5))));
 
             List<Task> vencidas = service.vencidas();
 
-            assertEquals(List.of(1L, 2L), vencidas.stream().map(Task::getId).toList());
+            assertEquals(List.of(5L, 1L), vencidas.stream().map(Task::getId).toList());
         }
     }
 
