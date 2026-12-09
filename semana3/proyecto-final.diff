@@ -1,0 +1,188 @@
+diff --git a/src/main/java/com/taskflow/controller/TaskController.java b/src/main/java/com/taskflow/controller/TaskController.java
+index 5868529..03aecd9 100644
+--- a/src/main/java/com/taskflow/controller/TaskController.java
++++ b/src/main/java/com/taskflow/controller/TaskController.java
+@@ -72,6 +72,15 @@ public class TaskController {
+         return tareas.stream().map(TaskMapper::aResponse).toList();
+     }
+ 
++    /** GET /tasks/search?q=... — busca tareas por título en todos los proyectos. */
++    @Operation(summary = "Busca tareas por título",
++            description = "Busca en todos los proyectos títulos que contengan q, sin distinguir mayúsculas.")
++    @GetMapping("/tasks/search")
++    public List<TaskResponse> searchTasks(@RequestParam(name = "q", required = false) String q)
++            throws TaskValidationException {
++        return taskService.buscarPorTitulo(q).stream().map(TaskMapper::aResponse).toList();
++    }
++
+     /** GET /tasks/overdue — todas las tareas vencidas ordenadas por fecha. */
+     @Operation(summary = "Lista tareas vencidas",
+             description = "Devuelve las tareas vencidas de todos los proyectos, ordenadas por fecha.")
+diff --git a/src/main/java/com/taskflow/service/TaskService.java b/src/main/java/com/taskflow/service/TaskService.java
+index b572e14..e4bc297 100644
+--- a/src/main/java/com/taskflow/service/TaskService.java
++++ b/src/main/java/com/taskflow/service/TaskService.java
+@@ -138,4 +138,14 @@ public class TaskService {
+                 .filter(t -> t.getPriority() == priority)
+                 .toList();
+     }
++
++    /** Busca por fragmento de título y devuelve los resultados ordenados alfabéticamente. */
++    public List<Task> buscarPorTitulo(String q) throws TaskValidationException {
++        if (q == null || q.strip().isEmpty()) {
++            throw new TaskValidationException("El parámetro 'q' es obligatorio.");
++        }
++        return repository.findByTitleContainingIgnoreCase(q.strip()).stream()
++                .sorted(TaskOrders.POR_TITULO)
++                .toList();
++    }
+ }
+diff --git a/src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java b/src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java
+new file mode 100644
+index 0000000..c10af91
+--- /dev/null
++++ b/src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java
+@@ -0,0 +1,68 @@
++package com.taskflow.slice;
++
++import com.taskflow.controller.TaskController;
++import com.taskflow.exception.TaskValidationException;
++import com.taskflow.model.Priority;
++import com.taskflow.model.Task;
++import com.taskflow.model.TaskStatus;
++import com.taskflow.security.JwtAuthenticationFilter;
++import com.taskflow.service.ProjectService;
++import com.taskflow.service.TaskService;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.test.context.bean.override.mockito.MockitoBean;
++import org.springframework.test.web.servlet.MockMvc;
++
++import java.util.List;
++
++import static org.mockito.Mockito.when;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++@WebMvcTest(TaskController.class)
++@AutoConfigureMockMvc(addFilters = false)
++class BusquedaTareasControllerTest {
++
++    @Autowired
++    private MockMvc mockMvc;
++
++    @MockitoBean
++    private TaskService taskService;
++
++    @MockitoBean
++    private ProjectService projectService;
++
++    @MockitoBean
++    private JwtAuthenticationFilter jwtAuthenticationFilter;
++
++    @Test
++    void buscarTareas_conConsulta_devuelveIdsYTitulosEnOrden() throws Exception {
++        when(taskService.buscarPorTitulo("api")).thenReturn(List.of(
++                tarea(9L, "Documentar la API con Swagger"),
++                tarea(5L, "Optimizar consultas de la API")));
++
++        mockMvc.perform(get("/tasks/search").param("q", "api"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$[0].id").value(9))
++                .andExpect(jsonPath("$[0].title").value("Documentar la API con Swagger"))
++                .andExpect(jsonPath("$[1].id").value(5))
++                .andExpect(jsonPath("$[1].title").value("Optimizar consultas de la API"));
++    }
++
++    @Test
++    void buscarTareas_sinConsulta_devuelve400ConMensajeUniforme() throws Exception {
++        when(taskService.buscarPorTitulo(null))
++                .thenThrow(new TaskValidationException("El parámetro 'q' es obligatorio."));
++
++        mockMvc.perform(get("/tasks/search"))
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.message").value("El parámetro 'q' es obligatorio."));
++    }
++
++    private Task tarea(Long id, String title) throws TaskValidationException {
++        return new Task(id, title, "Descripción", TaskStatus.TODO, Priority.MED, 1L, null, null);
++    }
++}
+diff --git a/src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java b/src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java
+new file mode 100644
+index 0000000..0727cad
+--- /dev/null
++++ b/src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java
+@@ -0,0 +1,69 @@
++package com.taskflow.unit;
++
++import com.taskflow.exception.TaskValidationException;
++import com.taskflow.model.Priority;
++import com.taskflow.model.Task;
++import com.taskflow.model.TaskStatus;
++import com.taskflow.repository.TaskRepository;
++import com.taskflow.service.TaskService;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import java.util.List;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++@ExtendWith(MockitoExtension.class)
++class BusquedaTareasServiceTest {
++
++    @Mock
++    private TaskRepository repository;
++
++    @InjectMocks
++    private TaskService service;
++
++    @Test
++    void buscarPorTitulo_ordenAlfabetico_devuelveTareasOrdenadas() throws TaskValidationException {
++        Task zeta = tarea(1L, "Zeta API");
++        Task alfa = tarea(2L, "Alfa API");
++        when(repository.findByTitleContainingIgnoreCase("api")).thenReturn(List.of(zeta, alfa));
++
++        List<Task> resultado = service.buscarPorTitulo("api");
++
++        assertEquals(List.of(2L, 1L), resultado.stream().map(Task::getId).toList());
++    }
++
++    @Test
++    void buscarPorTitulo_recortaConsulta_antesDeBuscar() throws TaskValidationException {
++        when(repository.findByTitleContainingIgnoreCase("api")).thenReturn(List.of());
++
++        service.buscarPorTitulo("  api ");
++
++        verify(repository).findByTitleContainingIgnoreCase("api");
++    }
++
++    @Test
++    void buscarPorTitulo_nulo_lanzaValidacionSinConsultarRepositorio() {
++        assertThrows(TaskValidationException.class, () -> service.buscarPorTitulo(null));
++
++        verifyNoInteractions(repository);
++    }
++
++    @Test
++    void buscarPorTitulo_vacioTrasRecortar_lanzaValidacionSinConsultarRepositorio() {
++        assertThrows(TaskValidationException.class, () -> service.buscarPorTitulo("   "));
++
++        verifyNoInteractions(repository);
++    }
++
++    private Task tarea(Long id, String title) throws TaskValidationException {
++        return new Task(id, title, "Descripción", TaskStatus.TODO, Priority.MED, 1L, null, null);
++    }
++}
