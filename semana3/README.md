@@ -68,7 +68,7 @@ RESULTADO: 14/14 OK
 
 | Qué | AI credits |
 |---|---|
-| Usados en diciembre según github.com (incluye semanas anteriores si usaste Copilot antes) | N |
+| Usados en diciembre según github.com (incluye semanas anteriores si usaste Copilot antes) | 547 (de 1,500 del plan; 526.36 del Code Review model, 17.63 GPT-6 Luna, 2.28 Fusion GPT-6.1 Terra y 0.73 GPT-5.6 Luna) |
 | Implementación con la skill (`AI Credits` del PF-2) | 1.35 (0.41 + 0.94: el primer intento no pudo correr porque la spec aún no estaba en el repo) |
 | Revisión del `revisor` (`AI Credits` del PF-3) | no registrado (no anoté la línea al terminar) |
 | Correcciones del PF-4 y del PF-6, si hubo (`AI Credits`) | 0.9 (solo PF-6; el PF-4 no hizo falta porque el veredicto fue APROBADO) |
