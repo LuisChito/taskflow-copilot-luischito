@@ -15,9 +15,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,8 +50,23 @@ class BusquedaTareasControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(9))
                 .andExpect(jsonPath("$[0].title").value("Documentar la API con Swagger"))
+                .andExpect(jsonPath("$[0].description").value("Descripción"))
+                .andExpect(jsonPath("$[0].status").value("TODO"))
+                .andExpect(jsonPath("$[0].priority").value("MED"))
+                .andExpect(jsonPath("$[0].projectId").value(1))
+                .andExpect(jsonPath("$[0].assigneeId").value(2))
+                .andExpect(jsonPath("$[0].dueDate").value("2026-12-31"))
                 .andExpect(jsonPath("$[1].id").value(5))
                 .andExpect(jsonPath("$[1].title").value("Optimizar consultas de la API"));
+    }
+
+    @Test
+    void buscarTareas_sinCoincidencias_devuelveListaVacia() throws Exception {
+        when(taskService.buscarPorTitulo("zzz")).thenReturn(List.of());
+
+        mockMvc.perform(get("/tasks/search").param("q", "zzz"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]", true));
     }
 
     @Test
@@ -63,6 +80,7 @@ class BusquedaTareasControllerTest {
     }
 
     private Task tarea(Long id, String title) throws TaskValidationException {
-        return new Task(id, title, "Descripción", TaskStatus.TODO, Priority.MED, 1L, null, null);
+        return new Task(id, title, "Descripción", TaskStatus.TODO, Priority.MED,
+                1L, 2L, LocalDate.of(2026, 12, 31));
     }
 }

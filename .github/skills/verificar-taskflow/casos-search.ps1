@@ -35,7 +35,13 @@ Informar 'GET /tasks/search?q=API devuelve lo mismo (no distingue mayúsculas)' 
 
 # 2. Sin coincidencias: 200 con lista vacía, no 404.
 $r = Pedir '/tasks/search?q=zzz' $auth
-Informar 'GET /tasks/search?q=zzz devuelve 200 con []' "HTTP $($r.Codigo) ids=$(IdsDe $r.Cuerpo)" 'HTTP 200 ids='
+$cuerpoVacio = $null -eq $r.Cuerpo -or ($r.Cuerpo -is [array] -and $r.Cuerpo.Count -eq 0)
+$resultadoVacio = if ($cuerpoVacio) {
+    "HTTP $($r.Codigo) ids="
+} else {
+    "HTTP $($r.Codigo) cuerpo no vacío"
+}
+Informar 'GET /tasks/search?q=zzz devuelve 200 con []' $resultadoVacio 'HTTP 200 ids='
 
 # 3. q vacío (dos espacios codificados) y q ausente: 400 con el ErrorResponse uniforme.
 $mensaje = "El parámetro 'q' es obligatorio."
